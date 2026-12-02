@@ -1,0 +1,167 @@
+Day18 Track3 — Memory benchmark (offline, deterministic)
+compact_threshold_tokens=600, compact_keep_messages=4
+Token = estimate_tokens() (ước lượng, không phải hóa đơn API).
+
+## Standard — 10 conversation / 101 lượt / 14 câu recall
+
+| Agent | Agent tokens only | Prompt tokens processed | Cross-session recall | Response quality | Memory growth (bytes) | Compactions |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 2839 | 15016 | 0.0000 | 1.00 | 0 | 0 |
+| Advanced | 2966 | 29949 | 1.0000 | 4.93 | 729 | 0 |
+
+## Long-Context Stress — 1 conversation / 16 lượt / 3 câu recall
+
+| Agent | Agent tokens only | Prompt tokens processed | Cross-session recall | Response quality | Memory growth (bytes) | Compactions |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 2721 | 22498 | 0.0000 | 1.00 | 0 | 0 |
+| Advanced | 2819 | 10158 | 1.0000 | 4.67 | 655 | 12 |
+
+Quality = 3*coverage + 1*concise(<=60 token) + 1*committed(không từ chối), thang 0–5.
+
+### Standard
+Chi tiết recall — Baseline:
+  [conv-01] recall=0.0 quality=1.0
+    Q: Mình tên gì và đồ uống yêu thích là gì?
+    A: Mình chưa có thông tin về tên, đồ uống của bạn.
+    expected: ['DũngCT', 'cà phê sữa đá']
+  [conv-02] recall=0.0 quality=1.0
+    Q: Nhắc lại style trả lời mình thích và đồ uống yêu thích của mình.
+    A: Mình chưa có thông tin về style trả lời, đồ uống của bạn.
+    expected: ['ngắn gọn', 'cà phê sữa đá']
+  [conv-02] recall=0.0 quality=1.0
+    Q: Tên mình là gì và mình thích kiểu trả lời như thế nào?
+    A: Mình chưa có thông tin về tên, style trả lời của bạn.
+    expected: ['DũngCT', 'ngắn gọn']
+  [conv-03] recall=0.0 quality=1.0
+    Q: Hiện tại mình đang ở đâu?
+    A: Mình chưa có thông tin về nơi ở của bạn.
+    expected: ['Huế']
+  [conv-04] recall=0.0 quality=1.0
+    Q: Món ăn yêu thích của mình là gì và mình nuôi con gì?
+    A: Mình chưa có thông tin về món ăn, thú cưng của bạn.
+    expected: ['mì Quảng', 'corgi']
+  [conv-05] recall=0.0 quality=1.0
+    Q: Bạn biết DũngCT là ai không? Hãy nhắc ngắn gọn tên và mối quan tâm chính của mình.
+    A: Mình chưa có thông tin về tên, nghề nghiệp, mối quan tâm của bạn.
+    expected: ['DũngCT', 'Python', 'AI']
+  [conv-06] recall=0.0 quality=1.0
+    Q: Hiện tại mình làm nghề gì và mình còn ở Huế không?
+    A: Mình chưa có thông tin về nơi ở, nghề nghiệp của bạn.
+    expected: ['MLOps engineer', 'Huế']
+  [conv-06] recall=0.0 quality=1.0
+    Q: Nếu phải chọn giữa nghề cũ và nghề mới, nghề hiện tại của mình là gì?
+    A: Mình chưa có thông tin về nghề nghiệp của bạn.
+    expected: ['MLOps engineer']
+  [conv-07] recall=0.0 quality=1.0
+    Q: Mình thích style trả lời như thế nào và hiện đang ở đâu?
+    A: Mình chưa có thông tin về nơi ở, style trả lời của bạn.
+    expected: ['ngắn gọn', 'Huế']
+  [conv-08] recall=0.0 quality=1.0
+    Q: Đồ uống và món ăn yêu thích của mình là gì?
+    A: Mình chưa có thông tin về đồ uống, món ăn của bạn.
+    expected: ['cà phê sữa đá', 'mì Quảng']
+  [conv-08] recall=0.0 quality=1.0
+    Q: Hiện tại mình đang ở đâu và mình nuôi con gì?
+    A: Mình chưa có thông tin về nơi ở, thú cưng của bạn.
+    expected: ['Huế', 'corgi']
+  [conv-09] recall=0.0 quality=1.0
+    Q: Tóm tắt ngắn về mình: tên, nghề nghiệp hiện tại và hai mối quan tâm kỹ thuật chính.
+    A: Mình chưa có thông tin về tên, nghề nghiệp, mối quan tâm của bạn.
+    expected: ['DũngCT', 'MLOps engineer', 'Python', 'AI']
+  [conv-10] recall=0.0 quality=1.0
+    Q: Nhắc lại giúp mình: tên, nơi ở hiện tại, nghề nghiệp hiện tại, đồ uống yêu thích và style trả lời mình thích.
+    A: Mình chưa có thông tin về tên, nơi ở, nghề nghiệp, style trả lời, đồ uống của bạn.
+    expected: ['DũngCT', 'Huế', 'MLOps engineer', 'cà phê sữa đá', 'ngắn gọn']
+  [conv-10] recall=0.0 quality=1.0
+    Q: Nhắc lại giúp mình: tên, món ăn yêu thích và mình nuôi con gì.
+    A: Mình chưa có thông tin về tên, món ăn, thú cưng của bạn.
+    expected: ['DũngCT', 'mì Quảng', 'corgi']
+
+### Standard
+Chi tiết recall — Advanced:
+  [conv-01] recall=1.0 quality=5.0
+    Q: Mình tên gì và đồ uống yêu thích là gì?
+    A: Tên: DũngCT. Đồ uống yêu thích: cà phê sữa đá.
+    expected: ['DũngCT', 'cà phê sữa đá']
+  [conv-02] recall=1.0 quality=5.0
+    Q: Nhắc lại style trả lời mình thích và đồ uống yêu thích của mình.
+    A: Style trả lời mong muốn: ngắn gọn; rõ ý; bullet ngắn; có ví dụ thực tế; gọn. Đồ uống yêu thích: cà phê sữa đá.
+    expected: ['ngắn gọn', 'cà phê sữa đá']
+  [conv-02] recall=1.0 quality=5.0
+    Q: Tên mình là gì và mình thích kiểu trả lời như thế nào?
+    A: Tên: DũngCT. Style trả lời mong muốn: ngắn gọn; rõ ý; bullet ngắn; có ví dụ thực tế; gọn.
+    expected: ['DũngCT', 'ngắn gọn']
+  [conv-03] recall=1.0 quality=5.0
+    Q: Hiện tại mình đang ở đâu?
+    A: Nơi ở hiện tại: Huế.
+    expected: ['Huế']
+  [conv-04] recall=1.0 quality=5.0
+    Q: Món ăn yêu thích của mình là gì và mình nuôi con gì?
+    A: Món ăn yêu thích: mì Quảng. Thú cưng: corgi tên Bơ.
+    expected: ['mì Quảng', 'corgi']
+  [conv-05] recall=1.0 quality=5.0
+    Q: Bạn biết DũngCT là ai không? Hãy nhắc ngắn gọn tên và mối quan tâm chính của mình.
+    A: Tên: DũngCT. Nghề nghiệp hiện tại: backend engineer. Mối quan tâm kỹ thuật: AI ứng dụng; cà phê sữa đá; chạy bộ; nghe lo-fi buổi tối; Python; AI agent; benchmark memory.
+    expected: ['DũngCT', 'Python', 'AI']
+  [conv-06] recall=1.0 quality=5.0
+    Q: Hiện tại mình làm nghề gì và mình còn ở Huế không?
+    A: Nơi ở hiện tại: Huế. Nghề nghiệp hiện tại: MLOps engineer.
+    expected: ['MLOps engineer', 'Huế']
+  [conv-06] recall=1.0 quality=5.0
+    Q: Nếu phải chọn giữa nghề cũ và nghề mới, nghề hiện tại của mình là gì?
+    A: Nghề nghiệp hiện tại: MLOps engineer.
+    expected: ['MLOps engineer']
+  [conv-07] recall=1.0 quality=5.0
+    Q: Mình thích style trả lời như thế nào và hiện đang ở đâu?
+    A: Nơi ở hiện tại: Huế. Style trả lời mong muốn: có ví dụ thực chiến; có so sánh trade-off; ngắn; có cấu trúc; có bullet; ví dụ thực chiến; ngắn gọn; có ví dụ thực tế.
+    expected: ['ngắn gọn', 'Huế']
+  [conv-08] recall=1.0 quality=5.0
+    Q: Đồ uống và món ăn yêu thích của mình là gì?
+    A: Đồ uống yêu thích: cà phê sữa đá. Món ăn yêu thích: mì Quảng.
+    expected: ['cà phê sữa đá', 'mì Quảng']
+  [conv-08] recall=1.0 quality=5.0
+    Q: Hiện tại mình đang ở đâu và mình nuôi con gì?
+    A: Nơi ở hiện tại: Huế. Thú cưng: corgi tên Bơ.
+    expected: ['Huế', 'corgi']
+  [conv-09] recall=1.0 quality=5.0
+    Q: Tóm tắt ngắn về mình: tên, nghề nghiệp hiện tại và hai mối quan tâm kỹ thuật chính.
+    A: Tên: DũngCT. Nghề nghiệp hiện tại: MLOps engineer. Mối quan tâm kỹ thuật: cà phê sữa đá; chạy bộ; nghe lo-fi buổi tối; AI agent; benchmark memory; markdown; Python; AI ứng dụng.
+    expected: ['DũngCT', 'MLOps engineer', 'Python', 'AI']
+  [conv-10] recall=1.0 quality=4.0
+    Q: Nhắc lại giúp mình: tên, nơi ở hiện tại, nghề nghiệp hiện tại, đồ uống yêu thích và style trả lời mình thích.
+    A: Tên: DũngCT. Nơi ở hiện tại: Huế. Nghề nghiệp hiện tại: MLOps engineer. Style trả lời mong muốn: ngắn; có cấu trúc; có bullet; ví dụ thực chiến; ngắn gọn; có ví dụ thực tế; còn tự nhiên hơn; có ví dụ thực chiến. Đồ uống yêu thích: cà phê sữa đá.
+    expected: ['DũngCT', 'Huế', 'MLOps engineer', 'cà phê sữa đá', 'ngắn gọn']
+  [conv-10] recall=1.0 quality=5.0
+    Q: Nhắc lại giúp mình: tên, món ăn yêu thích và mình nuôi con gì.
+    A: Tên: DũngCT. Món ăn yêu thích: mì Quảng. Thú cưng: corgi tên Bơ.
+    expected: ['DũngCT', 'mì Quảng', 'corgi']
+
+### Long-Context Stress
+Chi tiết recall — Baseline:
+  [stress-01] recall=0.0 quality=1.0
+    Q: Sang thread mới rồi, nhắc lại giúp mình tên, nghề nghiệp hiện tại, nơi ở hiện tại và style trả lời mình thích.
+    A: Mình chưa có thông tin về tên, nơi ở, nghề nghiệp, style trả lời của bạn.
+    expected: ['DũngCT Stress', 'MLOps engineer', 'Đà Nẵng', '3 bullet']
+  [stress-01] recall=0.0 quality=1.0
+    Q: Nếu ai đó nhắc Huế, Hà Nội hay product manager, đâu mới là nghề nghiệp và nơi ở hiện tại của mình?
+    A: Mình chưa có thông tin về nơi ở, nghề nghiệp của bạn.
+    expected: ['MLOps engineer', 'Đà Nẵng']
+  [stress-01] recall=0.0 quality=1.0
+    Q: Nhắc lại giúp mình tên và style trả lời mình thích trong stress test này.
+    A: Mình chưa có thông tin về tên, style trả lời của bạn.
+    expected: ['DũngCT Stress', '3 bullet']
+
+### Long-Context Stress
+Chi tiết recall — Advanced:
+  [stress-01] recall=1.0 quality=4.0
+    Q: Sang thread mới rồi, nhắc lại giúp mình tên, nghề nghiệp hiện tại, nơi ở hiện tại và style trả lời mình thích.
+    A: Tên: DũngCT Stress. Nơi ở hiện tại: Đà Nẵng. Nghề nghiệp hiện tại: MLOps engineer. Style trả lời mong muốn: có phần định lượng kiểu thế này; ngắn gọn thành 3 bullet có ví dụ thực chiến; ưu tiên so sánh trade-off; 3 bullet ngắn; có ví dụ thực chiến; nhấn trade-off giữa recall; token cost.
+    expected: ['DũngCT Stress', 'MLOps engineer', 'Đà Nẵng', '3 bullet']
+  [stress-01] recall=1.0 quality=5.0
+    Q: Nếu ai đó nhắc Huế, Hà Nội hay product manager, đâu mới là nghề nghiệp và nơi ở hiện tại của mình?
+    A: Nơi ở hiện tại: Đà Nẵng. Nghề nghiệp hiện tại: MLOps engineer.
+    expected: ['MLOps engineer', 'Đà Nẵng']
+  [stress-01] recall=1.0 quality=5.0
+    Q: Nhắc lại giúp mình tên và style trả lời mình thích trong stress test này.
+    A: Tên: DũngCT Stress. Style trả lời mong muốn: có phần định lượng kiểu thế này; ngắn gọn thành 3 bullet có ví dụ thực chiến; ưu tiên so sánh trade-off; 3 bullet ngắn; có ví dụ thực chiến; nhấn trade-off giữa recall; token cost.
+    expected: ['DũngCT Stress', '3 bullet']
